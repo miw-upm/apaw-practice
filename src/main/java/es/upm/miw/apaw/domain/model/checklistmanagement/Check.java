@@ -44,8 +44,6 @@ public class Check {
     public void doDefault() {
         this.id = UUID.randomUUID();
         this.creationDate = LocalDateTime.now();
-        if (this.transfers == null) {
-            this.transfers = 0;
-        }
+        this.transfers = 0;
     }
 }
