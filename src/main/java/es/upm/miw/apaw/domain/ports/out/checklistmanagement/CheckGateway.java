@@ -11,6 +11,10 @@ public interface CheckGateway {
 
     Optional<Check> read(UUID id);
 
+    List<Check> findByIdsForUpdate(List<UUID> ids);
+
+    boolean isAnyReferenced(List<UUID> ids);
+
     List<Check> findAll();
 
     boolean existsByName(String name);

@@ -27,6 +27,18 @@ public class CheckAdapter implements CheckGateway {
     }
 
     @Override
+    public List<Check> findByIdsForUpdate(List<UUID> ids) {
+        return this.checkRepository.findByIdInOrderByIdAsc(ids).stream()
+                .map(CheckEntity::toDomain)
+                .toList();
+    }
+
+    @Override
+    public boolean isAnyReferenced(List<UUID> ids) {
+        return this.checklistRepository.existsByChecksIdIn(ids);
+    }
+
+    @Override
     public List<Check> findAll() {
         return this.checkRepository.findAllByOrderByNameAsc().stream()
                 .map(CheckEntity::toDomain)

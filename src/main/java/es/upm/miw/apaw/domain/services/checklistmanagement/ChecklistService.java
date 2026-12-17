@@ -15,7 +15,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -36,18 +39,26 @@ public class ChecklistService {
                 .description(creation.getDescription())
                 .archived(creation.getArchived())
                 .author(this.userFinder.read(creation.getAuthorId()))
-                .checks(ids.stream().map(this::readCheck).toList())
+                .checks(this.readChecks(ids))
                 .build();
         checklist.doDefault();
         return this.checklistGateway.create(checklist);
     }
 
-    private Check readCheck(UUID id) {
-        Check check = this.checkGateway.read(id)
-                .orElseThrow(() -> new NotFoundException("Check id not found: " + id));
-        if (this.checkGateway.isReferenced(id)) {
-            throw new ConflictException("Check already belongs to a checklist: " + id);
+    private List<Check> readChecks(List<UUID> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
         }
-        return check;
+        Map<UUID, Check> checks = this.checkGateway.findByIdsForUpdate(ids).stream()
+                .collect(Collectors.toMap(Check::getId, Function.identity()));
+        for (UUID id : ids) {
+            if (!checks.containsKey(id)) {
+                throw new NotFoundException("Check id not found: " + id);
+            }
+        }
+        if (this.checkGateway.isAnyReferenced(ids)) {
+            throw new ConflictException("One or more checks already belong to a checklist");
+        }
+        return ids.stream().map(checks::get).toList();
     }
 }
