@@ -10,6 +10,7 @@ import es.upm.miw.apaw.domain.exceptions.NotFoundException;
 import es.upm.miw.apaw.domain.model.UserSnapshot;
 import es.upm.miw.apaw.domain.model.checklistmanagement.Check;
 import es.upm.miw.apaw.domain.model.checklistmanagement.Checklist;
+import es.upm.miw.apaw.domain.model.checklistmanagement.ChecklistProgressReport;
 import es.upm.miw.apaw.domain.model.checklistmanagement.CreationChecklist;
 import es.upm.miw.apaw.domain.ports.out.user.UserFinder;
 import jakarta.persistence.EntityManager;
@@ -28,6 +29,7 @@ import static es.upm.miw.apaw.config.seeders.CheckSeederForDev.ID_1;
 import static es.upm.miw.apaw.config.seeders.CheckSeederForDev.ID_2;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -124,6 +126,41 @@ class ChecklistServiceIT {
                 .isInstanceOf(ConflictException.class);
         assertThat(this.reload(original.getId()).getChecks()).extracting(CheckEntity::getId).containsExactly(ID_0);
         assertThat(this.checklistRepository.existsByChecksId(ID_1)).isFalse();
+    }
+
+    @Test
+    void testProgressReportGroupsByChecklistAndOrdersByTotalChecks() {
+        when(this.userFinder.read(this.author.getId())).thenReturn(this.author);
+        UUID empty = this.createChecklist("Empty", List.of());
+        UUID pending = this.createChecklist("Review", List.of(ID_1));
+        UUID mixed = this.createChecklist("Review", List.of(ID_0, ID_2));
+
+        List<ChecklistProgressReport> report = this.checklistService.findProgressReport();
+
+        assertThat(report).containsSubsequence(
+                new ChecklistProgressReport(mixed, "Review", 2, 1),
+                new ChecklistProgressReport(pending, "Review", 1, 0),
+                new ChecklistProgressReport(empty, "Empty", 0, 0));
+        assertThat(report).extracting(ChecklistProgressReport::getChecklistId).doesNotHaveDuplicates();
+        verify(this.userFinder, times(3)).read(this.author.getId());
+        verifyNoMoreInteractions(this.userFinder);
+    }
+
+    @Test
+    void testProgressReportOrdersEqualTotalsByTitle() {
+        when(this.userFinder.read(this.author.getId())).thenReturn(this.author);
+        UUID review = this.createChecklist("Review", List.of(ID_0));
+        UUID archive = this.createChecklist("Archive", List.of(ID_2));
+
+        assertThat(this.checklistService.findProgressReport()).containsSubsequence(
+                new ChecklistProgressReport(archive, "Archive", 1, 1),
+                new ChecklistProgressReport(review, "Review", 1, 0));
+    }
+
+    private UUID createChecklist(String title, List<UUID> ids) {
+        CreationChecklist creation = this.creation(ids);
+        creation.setTitle(title);
+        return this.checklistService.create(creation).getId();
     }
 
     private ChecklistEntity reload(UUID id) {

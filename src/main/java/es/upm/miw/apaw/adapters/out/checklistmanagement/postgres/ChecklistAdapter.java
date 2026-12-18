@@ -1,9 +1,12 @@
 package es.upm.miw.apaw.adapters.out.checklistmanagement.postgres;
 
 import es.upm.miw.apaw.domain.model.checklistmanagement.Checklist;
+import es.upm.miw.apaw.domain.model.checklistmanagement.ChecklistProgressReport;
 import es.upm.miw.apaw.domain.ports.out.checklistmanagement.ChecklistGateway;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
+
+import java.util.List;
 
 @Repository
 @RequiredArgsConstructor
@@ -27,5 +30,10 @@ public class ChecklistAdapter implements ChecklistGateway {
                 .build();
         this.checklistRepository.save(entity);
         return checklist;
+    }
+
+    @Override
+    public List<ChecklistProgressReport> findProgressReport() {
+        return this.checklistRepository.findProgressReport();
     }
 }
