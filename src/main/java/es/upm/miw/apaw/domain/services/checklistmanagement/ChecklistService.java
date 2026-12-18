@@ -5,6 +5,7 @@ import es.upm.miw.apaw.domain.exceptions.ConflictException;
 import es.upm.miw.apaw.domain.exceptions.NotFoundException;
 import es.upm.miw.apaw.domain.model.checklistmanagement.Check;
 import es.upm.miw.apaw.domain.model.checklistmanagement.Checklist;
+import es.upm.miw.apaw.domain.model.checklistmanagement.ChecklistProgressReport;
 import es.upm.miw.apaw.domain.model.checklistmanagement.CreationChecklist;
 import es.upm.miw.apaw.domain.ports.out.checklistmanagement.CheckGateway;
 import es.upm.miw.apaw.domain.ports.out.checklistmanagement.ChecklistGateway;
@@ -43,6 +44,11 @@ public class ChecklistService {
                 .build();
         checklist.doDefault();
         return this.checklistGateway.create(checklist);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ChecklistProgressReport> findProgressReport() {
+        return this.checklistGateway.findProgressReport();
     }
 
     private List<Check> readChecks(List<UUID> ids) {
