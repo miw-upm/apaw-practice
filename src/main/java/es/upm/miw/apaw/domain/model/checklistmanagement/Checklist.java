@@ -39,6 +39,19 @@ public class Checklist {
     @NotNull
     private UserSnapshot author;
 
+    public Checklist ofSummary() {
+        return Checklist.builder()
+                .id(this.id)
+                .title(this.title)
+                .creationDate(this.creationDate)
+                .archived(this.archived)
+                .author(UserSnapshot.builder()
+                        .id(this.author.getId())
+                        .firstName(this.author.getFirstName())
+                        .build())
+                .build();
+    }
+
     public void doDefault() {
         this.id = UUID.randomUUID();
         this.creationDate = LocalDateTime.now();
