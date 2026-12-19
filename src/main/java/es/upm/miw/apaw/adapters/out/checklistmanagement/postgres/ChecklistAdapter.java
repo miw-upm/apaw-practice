@@ -5,6 +5,8 @@ import es.upm.miw.apaw.domain.model.checklistmanagement.Checklist;
 import es.upm.miw.apaw.domain.model.checklistmanagement.ChecklistFindCriteria;
 import es.upm.miw.apaw.domain.model.checklistmanagement.ChecklistProgressReport;
 import es.upm.miw.apaw.domain.ports.out.checklistmanagement.ChecklistGateway;
+import jakarta.persistence.criteria.Join;
+import jakarta.persistence.criteria.Subquery;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
@@ -38,23 +40,34 @@ public class ChecklistAdapter implements ChecklistGateway {
 
     @Override
     public List<Checklist> find(ChecklistFindCriteria criteria) {
-        Specification<ChecklistEntity> specification = (root, query, builder) -> criteria.hasArchived()
-                ? builder.equal(root.get("archived"), criteria.getArchived()) : builder.conjunction();
-        return this.checklistRepository.findAll(specification, Sort.by("title", "id")).stream()
-                .filter(entity -> this.matchesChecks(entity, criteria))
+        return this.checklistRepository.findAll(this.buildSpecification(criteria), Sort.by("title", "id")).stream()
                 .map(this::toDomainSummary)
                 .toList();
     }
 
-    private boolean matchesChecks(ChecklistEntity entity, ChecklistFindCriteria criteria) {
-        if (criteria.getHasPendingChecks() != null) {
-            boolean pending = entity.getChecks().stream().anyMatch(check -> check.getCompletionDate() == null);
-            if (pending != criteria.getHasPendingChecks()) {
-                return false;
-            }
+    private Specification<ChecklistEntity> buildSpecification(ChecklistFindCriteria criteria) {
+        Specification<ChecklistEntity> specification = (root, query, builder) -> builder.conjunction();
+        if (criteria.hasArchived()) {
+            specification = specification.and((root, query, builder) ->
+                    builder.equal(root.get("archived"), criteria.getArchived()));
         }
-        return !criteria.hasCheckName() || entity.getChecks().stream()
-                .anyMatch(check -> criteria.getCheckName().equals(check.getName()));
+        if (criteria.hasCheckName()) {
+            specification = specification.and((root, query, builder) ->
+                    builder.equal(root.join("checks").get("name"), criteria.getCheckName()));
+        }
+        if (criteria.getHasPendingChecks() != null) {
+            specification = specification.and(this.hasPendingChecks(criteria.getHasPendingChecks()));
+        }
+        return specification;
+    }
+
+    private Specification<ChecklistEntity> hasPendingChecks(boolean pending) {
+        return (root, query, builder) -> {
+            Subquery<Integer> subquery = query.subquery(Integer.class);
+            Join<ChecklistEntity, CheckEntity> check = subquery.correlate(root).join("checks");
+            subquery.select(builder.literal(1)).where(builder.isNull(check.get("completionDate")));
+            return pending ? builder.exists(subquery) : builder.not(builder.exists(subquery));
+        };
     }
 
     private Checklist toDomainSummary(ChecklistEntity entity) {
