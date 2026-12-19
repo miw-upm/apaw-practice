@@ -3,8 +3,10 @@ package es.upm.miw.apaw.domain.services.checklistmanagement;
 import es.upm.miw.apaw.domain.exceptions.BadRequestException;
 import es.upm.miw.apaw.domain.exceptions.ConflictException;
 import es.upm.miw.apaw.domain.exceptions.NotFoundException;
+import es.upm.miw.apaw.domain.model.UserSnapshot;
 import es.upm.miw.apaw.domain.model.checklistmanagement.Check;
 import es.upm.miw.apaw.domain.model.checklistmanagement.Checklist;
+import es.upm.miw.apaw.domain.model.checklistmanagement.ChecklistFindCriteria;
 import es.upm.miw.apaw.domain.model.checklistmanagement.ChecklistProgressReport;
 import es.upm.miw.apaw.domain.model.checklistmanagement.CreationChecklist;
 import es.upm.miw.apaw.domain.ports.out.checklistmanagement.CheckGateway;
@@ -17,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -44,6 +47,34 @@ public class ChecklistService {
                 .build();
         checklist.doDefault();
         return this.checklistGateway.create(checklist);
+    }
+
+    public List<Checklist> find(ChecklistFindCriteria criteria) {
+        List<Checklist> checklists = this.checklistGateway.find(criteria);
+        if (checklists.isEmpty()) {
+            return List.of();
+        }
+        Set<UUID> authorIds = checklists.stream()
+                .map(checklist -> checklist.getAuthor().getId())
+                .collect(Collectors.toSet());
+        Map<UUID, UserSnapshot> authors = this.userFinder.findByIds(authorIds).stream()
+                .collect(Collectors.toMap(UserSnapshot::getId, Function.identity()));
+        return checklists.stream()
+                .map(checklist -> this.enrichAuthor(checklist, authors))
+                .filter(checklist -> !criteria.hasAuthorFirstName()
+                        || criteria.getAuthorFirstName().equals(checklist.getAuthor().getFirstName()))
+                .map(Checklist::ofSummary)
+                .toList();
+    }
+
+    private Checklist enrichAuthor(Checklist checklist, Map<UUID, UserSnapshot> authors) {
+        UUID authorId = checklist.getAuthor().getId();
+        UserSnapshot author = authors.get(authorId);
+        if (author == null) {
+            throw new NotFoundException("Author id not found: " + authorId);
+        }
+        checklist.setAuthor(author);
+        return checklist;
     }
 
     @Transactional(readOnly = true)
